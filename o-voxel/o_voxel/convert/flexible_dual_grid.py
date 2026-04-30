@@ -59,8 +59,8 @@ def tiled_flexible_dual_grid_to_mesh(
                         )
                         
                         if t_verts is not None and t_verts.shape[0] > 0:
-                            all_vertices.append(t_verts)
-                            all_faces.append(t_faces + vertex_count)
+                            all_vertices.append(t_verts.cpu())
+                            all_faces.append((t_faces + vertex_count).cpu())
                             vertex_count += t_verts.shape[0]
                     except RuntimeError:
                         continue
@@ -70,9 +70,11 @@ def tiled_flexible_dual_grid_to_mesh(
     pbar.close()
     if not all_vertices: return None, None
 
-    # Final Merge and Deduplication
-    unique_v, inverse = torch.unique(torch.cat(all_vertices, dim=0), dim=0, return_inverse=True)
-    return unique_v, inverse[torch.cat(all_faces, dim=0)]
+    # Final Merge and Deduplication (on CPU to save VRAM)
+    merged_v = torch.cat(all_vertices, dim=0)
+    merged_f = torch.cat(all_faces, dim=0)
+    unique_v, inverse = torch.unique(merged_v, dim=0, return_inverse=True)
+    return unique_v.to(device), inverse[merged_f].to(device)
 
 
 def _init_hashmap(grid_size, capacity, device):
